@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { supabase } from "./supabaseClient";
 const SAMPLE_LYRICS = [
 {
 id: 1,
@@ -161,7 +162,40 @@ const [submitted, setSubmitted] = useState(false);
 const [shareText, setShareText] = useState("");
 const [shareArtist, setShareArtist] = useState("");
 const [shareSong, setShareSong] = useState("");
-const filtered = SAMPLE_LYRICS.filter((l) => {
+const [dbLyrics, setDbLyrics] = useState([]);
+const [saveError, setSaveError] = useState("");
+
+useEffect(() => {
+  async function loadLyrics() {
+    const { data, error } = await supabase
+      .from("lyrics")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) {
+      console.error("Could not load lyrics:", error.message);
+      return;
+    }
+    setDbLyrics(
+      data.map((row) => ({
+        id: `db-${row.id}`,
+        text: row.content,
+        artist: row.artist,
+        song: row.song || "",
+        album: "",
+        tags: row.tags,
+        likes: row.likes,
+        color: row.color,
+      }))
+    );
+  }
+  loadLyrics();
+}, []);
+
+const allLyrics = [
+  ...dbLyrics,
+  ...SAMPLE_LYRICS.map((l) => ({ ...l, id: `sample-${l.id}` })),
+];
+const filtered = allLyrics.filter((l) => {
 const matchTag = activeTag === "All" || l.tags.includes(activeTag);
 const matchSearch =
 searchVal === "" ||
@@ -177,17 +211,48 @@ return next;
 });
 };
 
-const handleShare = () => {
-if (shareText.trim() && shareArtist.trim()) {
-setSubmitted(true);
-setTimeout(() => {
-setSubmitted(false);
-setShareText("");
-setShareArtist("");
-setShareSong("");
-}, 2500);
-}
+const handleShare = async () => {
+  if (!shareText.trim() || !shareArtist.trim()) return;
+  setSaveError("");
+
+  const { data, error } = await supabase
+    .from("lyrics")
+    .insert({
+      content: shareText.trim(),
+      artist: shareArtist.trim(),
+      song: shareSong.trim() || null,
+      tags: [],
+    })
+    .select()
+    .single();
+
+  if (error) {
+    setSaveError("Couldn't save your lyric. Please try again.");
+    return;
+  }
+
+  setDbLyrics((prev) => [
+    {
+      id: `db-${data.id}`,
+      text: data.content,
+      artist: data.artist,
+      song: data.song || "",
+      album: "",
+      tags: data.tags,
+      likes: data.likes,
+      color: data.color,
+    },
+    ...prev,
+  ]);
+  setSubmitted(true);
+  setTimeout(() => {
+    setSubmitted(false);
+    setShareText("");
+    setShareArtist("");
+    setShareSong("");
+  }, 2500);
 };
+
 const notes = [
 { top: "10%", left: "5%", animationDelay: "0s", fontSize: "1.2rem", opacity: 0.08 },
 { top: "25%", right: "4%", animationDelay: "1.4s", fontSize: "0.9rem", opacity: 0.06 },
@@ -630,6 +695,7 @@ liked={liked.has(lyric.id)}
 placeholder="Paste a lyric that moves you..."
 value={shareText}
 onChange={(e) => setShareText(e.target.value)}
+maxLength={200}
 />
 <div className="submit-row">
 <input
@@ -649,6 +715,7 @@ onChange={(e) => setShareSong(e.target.value)}
 <button className="submit-btn" onClick={handleShare}>
 share this lyric
 </button>
+{saveError && <div className="success-msg">{saveError}</div>}
 </>
 )}
 </div>
