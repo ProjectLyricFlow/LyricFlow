@@ -164,6 +164,17 @@ const [shareArtist, setShareArtist] = useState("");
 const [shareSong, setShareSong] = useState("");
 const [dbLyrics, setDbLyrics] = useState([]);
 const [saveError, setSaveError] = useState("");
+const [shareTags, setShareTags] = useState([]);
+
+const toggleShareTag = (tag) => {
+  setShareTags((prev) =>
+    prev.includes(tag)
+      ? prev.filter((t) => t !== tag)
+      : prev.length < 3
+      ? [...prev, tag]
+      : prev
+  );
+};
 
 useEffect(() => {
   async function loadLyrics() {
@@ -221,7 +232,7 @@ const handleShare = async () => {
       content: shareText.trim(),
       artist: shareArtist.trim(),
       song: shareSong.trim() || null,
-      tags: [],
+            tags: shareTags,
     })
     .select()
     .single();
@@ -250,6 +261,7 @@ const handleShare = async () => {
     setShareText("");
     setShareArtist("");
     setShareSong("");
+        setShareTags([]);
   }, 2500);
 };
 
@@ -643,6 +655,29 @@ width: 60px;
 height: 1px;
 background: #3a3530;
 }
+        .mood-picker {
+          margin-bottom: 0.9rem;
+        }
+
+        .mood-picker-label {
+          font-family: 'DM Mono', monospace;
+          font-size: 0.62rem;
+          letter-spacing: 0.15em;
+          text-transform: uppercase;
+          color: #5a5248;
+          margin-bottom: 0.6rem;
+        }
+
+        .mood-picker-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.4rem;
+        }
+
+        .mood-picker .mood-btn {
+          font-size: 0.6rem;
+          padding: 0.3rem 0.8rem;
+        }
 `}</style>
 <div className="app">
 <div className="bg-texture" />
@@ -697,6 +732,21 @@ value={shareText}
 onChange={(e) => setShareText(e.target.value)}
 maxLength={200}
 />
+<div className="mood-picker">
+  <div className="mood-picker-label">pick up to 3 moods</div>
+  <div className="mood-picker-row">
+    {MOODS.filter((m) => m !== "All").map((m) => (
+      <button
+        key={m}
+        type="button"
+        className={`mood-btn ${shareTags.includes(m) ? "active" : ""}`}
+        onClick={() => toggleShareTag(m)}
+      >
+        {m}
+      </button>
+    ))}
+  </div>
+</div>
 <div className="submit-row">
 <input
 type="text"
